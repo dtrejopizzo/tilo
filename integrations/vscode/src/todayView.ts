@@ -39,7 +39,7 @@ export class TodayProvider implements vscode.TreeDataProvider<Node> {
         item.checkboxState = done ? vscode.TreeItemCheckboxState.Checked : vscode.TreeItemCheckboxState.Unchecked
         const overdue = !done && t.due_date && t.due_date < this.state.date
         const project = this.state.day?.projects.find((p) => p.id === t.project_id)?.name
-        item.description = [project ?? null, overdue ? `vencida ${t.due_date}` : t.due_date && t.due_date !== this.state.date ? t.due_date : null, t.priority === "high" ? "alta" : null, t.source === "code" ? "código" : t.source === "email" ? "mail" : null]
+        item.description = [project ?? null, overdue ? `vencida ${t.due_date}` : t.due_date && t.due_date !== this.state.date ? t.due_date : null, t.priority === "high" ? "alta" : null, t.source === "code" ? "código" : t.source === "email" ? mailLabel((t.source_ref as { account?: string } | null)?.account) : null]
           .filter(Boolean)
           .join(" · ")
         item.iconPath = new vscode.ThemeIcon(t.priority === "high" ? "arrow-up" : t.priority === "low" ? "arrow-down" : "dash", overdue ? new vscode.ThemeColor("list.errorForeground") : undefined)
@@ -166,3 +166,8 @@ export class TodayProvider implements vscode.TreeDataProvider<Node> {
 }
 
 export type { Node as TodayNode }
+
+// "caece", "gmail": the domain of the inbox the task came from
+function mailLabel(account?: string): string {
+  return account ? (account.split("@")[1] ?? account).split(".")[0] : "mail"
+}

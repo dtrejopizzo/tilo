@@ -36,3 +36,6 @@ integrations/*/dist
 
 # Xcode per-user state
 xcuserdata/
+
+# Personal exports (never commit)
+WhatsApp Chat*/

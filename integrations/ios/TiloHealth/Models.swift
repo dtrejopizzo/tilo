@@ -32,8 +32,14 @@ struct Goals: Decodable { var kcal: Num?; var protein_g: Num?; var water_ml: Num
 struct Project: Decodable, Identifiable { var id: String; var name: String }
 struct TaskItem: Decodable, Identifiable {
     var id: String; var title: String; var priority: String?; var status: String; var due_date: String?
-    var project_id: String?; var source: String?
+    var project_id: String?; var source: String?; var source_ref: SourceRef?
+    // "caece", "gmail": the domain of the inbox a mail task came from
+    var mailLabel: String {
+        guard let a = source_ref?.account, let domain = a.split(separator: "@").last?.split(separator: ".").first else { return "mail" }
+        return String(domain)
+    }
 }
+struct SourceRef: Decodable { var account: String? }
 struct Habit: Decodable, Identifiable { var id: String; var name: String; var done: Bool? }
 struct Supplement: Decodable, Identifiable { var id: String; var name: String; var dose: Num?; var unit: String?; var slot: String?; var taken: Bool? }
 struct Meal: Decodable, Identifiable {

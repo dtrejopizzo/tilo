@@ -126,21 +126,38 @@ function TaskFields({ id, projects, project, setProject, due, setDue, priority, 
   )
 }
 
-// Titles can carry a link (a form, a job post, a startup program): show it clickable, in a new tab
-const URL_RE = /(https?:\/\/[^\s<>"']+)/g
+// Titles can carry a link (a form, a job post, a startup program), written with or without
+// "https://": show each one clickable, in a new tab
+const TLDS = "com|org|net|io|ai|co|dev|app|edu|gov|gob|me|ly|in|vc|xyz|tech|info|energy|systems|gle|so|to|fm|tv|gg|sh|us|uk|eu|ar|es|br|mx|cl|uy|de|fr|it|ch|ca|rest|science|cloud|site|page|link|news|blog|org\\.ar|com\\.ar|edu\\.ar|gob\\.ar|com\\.br|com\\.mx|co\\.uk"
+// A bare domain counts when its ending is a known one, or when a path follows it ("sie.ventures/x")
+const URL_RE = new RegExp(`(?:https?:\\/\\/|www\\.)[^\\s<>"']+|(?<![@\\w.\\-/])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+(?:(?:${TLDS})(?![\\w-]|\\.[a-z0-9])(?:[/?#][^\\s<>"']*)?|[a-z]{2,}\\/[^\\s<>"']+)`, "gi")
+export function linkParts(text: string): { text: string; href?: string }[] {
+  const out: { text: string; href?: string }[] = []
+  let last = 0
+  for (const m of text.matchAll(URL_RE)) {
+    // Punctuation that ends the sentence is not part of the address
+    const raw = m[0].replace(/[.,;:!?)\]]+$/, "")
+    if (!raw) continue
+    const at = m.index ?? 0
+    if (at > last) out.push({ text: text.slice(last, at) })
+    out.push({ text: raw, href: /^https?:\/\//i.test(raw) ? raw : `https://${raw}` })
+    last = at + raw.length
+  }
+  if (last < text.length) out.push({ text: text.slice(last) })
+  return out
+}
 function TaskTitle({ text }: { text: string }) {
-  const parts = text.split(URL_RE)
   return (
     <>
-      {parts.map((part, i) =>
-        URL_RE.test(part) && (URL_RE.lastIndex = 0) === 0 && /^https?:\/\//.test(part) ? (
-          <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="link" onClick={(e) => e.stopPropagation()} title={part}>
-            {part.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "").slice(0, 48)}{part.replace(/^https?:\/\/(www\.)?/, "").length > 48 ? "…" : ""}
+      {linkParts(text).map((part, i) => {
+        if (!part.href) return part.text
+        const label = part.text.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "")
+        return (
+          <a key={i} href={part.href} target="_blank" rel="noopener noreferrer" className="link" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} title={part.href}>
+            {label.slice(0, 48)}{label.length > 48 ? "…" : ""}
           </a>
-        ) : (
-          part
-        ),
-      )}
+        )
+      })}
     </>
   )
 }
@@ -205,14 +222,13 @@ function TaskRow({ t, date, mutate, projects }: { t: Task; date: string; mutate:
       {project && <span className="d">{project.name}</span>}
       {overdue ? <span className="pill red">vencida · {ddmm(t.due_date!)}</span> : t.due_date && t.due_date !== date && !done && <span className="d">{ddmm(t.due_date)}</span>}
       {t.source === "code" && <span className="pill auto">código</span>}
-      {t.source === "email" && <span className="pill auto" title={(t.source_ref as { account?: string } | null)?.account ?? "mail"}>mail{accountLabel((t.source_ref as { account?: string } | null)?.account)}</span>}
+      {t.source === "email" && <span className="pill auto" title={(t.source_ref as { account?: string } | null)?.account ?? "mail"}>{mailDomain((t.source_ref as { account?: string } | null)?.account ?? "mail")}</span>}
     </div>
   )
 }
 
-// "· nombre" when the person has more than one Google account connected, so each item says where it came from
-let accountCount = 1
-const accountLabel = (email?: string | null) => (accountCount > 1 && email ? ` · ${email.split("@")[0]}` : "")
+// "caece", "gmail", "carbo": the account's domain, so each item says which inbox it came from
+const mailDomain = (email: string) => (email.split("@")[1] ?? email).split(".")[0]
 
 const calendarCache = new Map<string, { at: number; events: CalEvent[] }>()
 
@@ -328,7 +344,6 @@ export function TasksCard({ date, day, view, mutate }: CardProps) {
   const [newDue, setNewDue] = useState(date)
   const [newPriority, setNewPriority] = useState<Priority>("medium")
   useEffect(() => setNewDue(date), [date])
-  accountCount = new Set(day.tasks.map((t) => (t.source_ref as { account?: string } | null)?.account).filter(Boolean)).size
   const fromMail = view.tasks.dueOrOverdue.filter((t) => t.source === "email").length
   const overdue = view.tasks.dueOrOverdue.filter((t) => t.due_date && t.due_date < date)
   const todays = view.tasks.dueOrOverdue.filter((t) => !t.due_date || t.due_date >= date)
@@ -793,7 +808,7 @@ export function MailCard({ date, day, view, mutate }: CardProps) {
       {m.insights.map((i) => (
         <div key={i.id} className="row">
           <Mail size={15} color="var(--faint)" aria-hidden="true" />
-          <span className="t"><b>{i.from_name}</b> · {i.subject}{new Set(m.insights.map((x) => x.account_email)).size > 1 && <span className="d"> · {i.account_email.split("@")[0]}</span>}</span>
+          <span className="t"><b>{i.from_name}</b> · {i.subject}<span className="d"> · {mailDomain(i.account_email)}</span></span>
           <span className={`pill ${i.category === "deadline" ? "red" : i.category === "reply" ? "leaf" : ""}`}>
             {i.category === "reply" ? "espera respuesta" : i.category === "deadline" ? `fecha${i.due_date ? ` ${i.due_date.slice(5).split("-").reverse().join("/")}` : ""}` : "info"}
           </span>

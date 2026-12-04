@@ -229,8 +229,9 @@ async function triageInbox(userId: string, token: string, accountEmail: string, 
         ? await db.from("tasks").select("id").eq("user_id", userId).eq("source", "email").eq("status", "todo").eq("source_ref->>thread_id", m.threadId).limit(1).maybeSingle()
         : { data: null }
       if (!existing) {
-        // Gmail sometimes splits one conversation into two threads: match by sender and subject too
-        const { data: same } = await db.from("tasks").select("id, title, source_ref").eq("user_id", userId).eq("source", "email").eq("status", "todo").eq("source_ref->>account", accountEmail)
+        // Gmail sometimes splits one conversation into two threads, and the same mail often reaches
+        // two of the person's accounts (cc, forwards): match by sender and subject across all of them
+        const { data: same } = await db.from("tasks").select("id, title, source_ref").eq("user_id", userId).eq("source", "email").eq("status", "todo")
         existing = (same ?? []).find((t) => convKey((t.source_ref as { from?: string })?.from, taskSubject(t.title)) === convKey(from, e.subject)) ?? null
       }
       if (existing) {
@@ -347,8 +348,9 @@ async function closeAnsweredMailTasks(userId: string, token: string, accountEmai
         continue
       }
     }
-    // The same conversation may have a second task (Gmail split the thread): close them together
-    const siblings = mine.filter((o) => o.id !== t.id && convKey((o.source_ref as { from?: string })?.from, taskSubject(o.title)) === convKey(ref.from, taskSubject(t.title))).map((o) => o.id)
+    // The same conversation may have a second task (Gmail split the thread, or the mail also reached
+    // another of the person's accounts): answering it once closes them all
+    const siblings = (open ?? []).filter((o) => o.id !== t.id && convKey((o.source_ref as { from?: string })?.from, taskSubject(o.title)) === convKey(ref.from, taskSubject(t.title))).map((o) => o.id)
     for (const id of [t.id, ...siblings]) {
       await db.from("tasks").update({ status: "done", completed_on: today }).eq("id", id).eq("user_id", userId)
       await db.from("email_insights").update({ replied_at: new Date(Number(sent.internalDate ?? Date.now())).toISOString(), dismissed: true }).eq("user_id", userId).eq("task_id", id)

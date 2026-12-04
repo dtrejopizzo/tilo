@@ -168,7 +168,7 @@ struct TasksCard: View {
                         Spacer(minLength: 4)
                         if let due = t.due_date, due < date, t.status != "done" { Pill("vencida", Theme.danger) }
                         else if t.priority == "high", t.status != "done" { Pill("alta", Theme.danger) }
-                        if t.source == "email" { Pill("mail", Theme.carbs) }
+                        if t.source == "email" { Pill(t.mailLabel, Theme.carbs) }
                     }
                 }.buttonStyle(.plain)
             }

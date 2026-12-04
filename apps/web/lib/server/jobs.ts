@@ -42,6 +42,9 @@ export async function runSync(): Promise<Record<string, number | string>> {
             return markSynced(c.user_id, "google", c.external_id)
           },
           async (e) => {
+            // A Workspace account whose admin turned Gmail off: nothing to read, the account is fine
+            // (calendar keeps working), so it isn't an error
+            if (/Mail service not enabled/.test(String(e))) return markSynced(c.user_id, "google", c.external_id)
             await markSynced(c.user_id, "google", c.external_id, `mail: ${String(e?.stack ?? e).slice(0, 400)}`)
             throw e
           },

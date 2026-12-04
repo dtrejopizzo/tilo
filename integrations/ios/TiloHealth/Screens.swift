@@ -477,7 +477,7 @@ struct TaskRow: View {
                 Spacer(minLength: 4)
                 if let due = task.due_date, due < date, task.status != "done" { Pill("vencida", Theme.danger) }
                 else if task.priority == "high", task.status != "done" { Pill("alta", Theme.danger) }
-                if task.source == "email" { Pill("mail", Theme.carbs) }
+                if task.source == "email" { Pill(task.mailLabel, Theme.carbs) }
             }
         }.buttonStyle(.plain)
     }
